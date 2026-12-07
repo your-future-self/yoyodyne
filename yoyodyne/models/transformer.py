@@ -584,7 +584,6 @@ class CausalTransformerModel(base.BaseModel):
         prefix = batch.source.tensor
         if batch.has_features:
             prefix = torch.cat((prefix, batch.features.tensor), dim=1)
-        raise NotImplementedError
         if (self.training or self.validating) and self.teacher_forcing == 1:
             symbol = self.start_symbol(batch_size)
             sequence = torch.cat((prefix, symbol, batch.target.tensor), dim=1)
