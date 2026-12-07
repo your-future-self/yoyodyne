@@ -446,7 +446,7 @@ class CausalTransformerModel(base.BaseModel):
             a positional encoding object; if not specified, a sinusoidal
             encoding of the appropriate size will be allocated.
         teacher_forcing (float, optional): what percentage of
-        teacher (rather than student) forcing be used?
+            teacher (rather than student) forcing be used?
         **kwargs: passed to superclass.
     """
 
