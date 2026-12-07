@@ -232,7 +232,7 @@ class TransformerModel(base.BaseModel):
     ) -> torch.Tensor:
         """
         Decodes globally using teacher forcing. This is only possible during
-        strict teacher-forcing training and validation; Student-forcing
+        strict teacher-forcing training and validation; student-forcing
         requires greedy decoding.
 
         Args:
