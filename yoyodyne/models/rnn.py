@@ -193,7 +193,8 @@ class RNNModel(base.BaseModel):
         if self.has_features_encoder:
             if not batch.has_features:
                 raise base.ConfigurationError(
-                    "Features encoder specified but no feature column specified"
+                    "Features encoder specified but "
+                    "no feature column specified"
                 )
             if (
                 self.source_encoder.output_size
