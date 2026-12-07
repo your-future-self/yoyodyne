@@ -294,7 +294,9 @@ class TransformerModel(base.BaseModel):
                 torch.stack(predictions, dim=1),
             )
             outputs.append(logits)  # squeeze?
-            if self.teacher_forcing == 0.0:
+            if self.teacher_forcing == 1.0:
+                symbol = target[:, t]
+            elif self.teacher_forcing == 0.0:
                 symbol = torch.argmax(logits, dim=1)
             else:
                 forcing_tensor = torch.full(
