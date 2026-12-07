@@ -455,8 +455,12 @@ class PointerGeneratorTransformerModel(
                 batch_size
             )
         ]
+        if self.teacher_forcing == 0.0:
+            target_length = self.max_target_length
+        else:
+            target_length = target.size(1)
         final = torch.zeros(batch_size, device=self.device, dtype=bool)
-        for _ in range(self.max_target_length):
+        for t in range(target_length):
             log_probs = self.decode_step(
                 source,
                 source_encoded,
@@ -468,7 +472,19 @@ class PointerGeneratorTransformerModel(
             )
             log_probs = log_probs[:, -1, :]  # From last symbol.
             outputs.append(log_probs)
-            symbol = log_probs.argmax(dim=1)
+            if self.teacher_forcing == 1.0:
+                symbol = target[:, t]
+            elif self.teacher_forcing == 0.0:
+                symbol = log_probs.argmax(dim=1)
+            else:
+                forcing_tensor = torch.full(
+                    (batch_size,), self.teacher_forcing, device=self.device
+                )
+                sample = torch.bernoulli(forcing_tensor).bool()
+                student_symbol = log_probs.argmax(dim=1)
+                teacher_symbol = target[:, t]
+                symbol = torch.where(sample, student_symbol, teacher_symbol)
+            predictions.append(symbol)
             final = torch.logical_or(final, symbol == special.END_IDX)
             if final.all():
                 break
