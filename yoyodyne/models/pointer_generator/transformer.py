@@ -293,11 +293,10 @@ class PointerGeneratorTransformerModel(pointer_generator_base.PointerGeneratorMo
         source_encoded = self.source_encoder(
             batch.source, self.embeddings, is_source=True
         )
-        source_mask = batch.source.mask
         if self.has_features_encoder:
             if not batch.has_features:
                 raise models_base.ConfigurationError(
-                    "Features encoder specified but " "no feature column specified"
+                    "Features encoder specified but no feature column specified"
                 )
             features_encoded = self.features_encoder(
                 batch.features,
@@ -348,24 +347,24 @@ class PointerGeneratorTransformerModel(pointer_generator_base.PointerGeneratorMo
                 "Feature column specified but no feature encoder specified"
             )
         if self.beam_width > 1:
-            return self.beam_decode(source_encoded, source_mask)
+            return self.beam_decode(source_encoded, batch.source.mask)
         if self.training or self.validating:
             if self.teacher_forcing == 1.0:
                 return self.global_decode(
                     batch.source,
                     source_encoded,
-                    source_mask,
+                    batch.source.mask,
                     batch.target.tensor,
                     batch.target.mask,
                 )
             else:
                 return self.greedy_decode_train_validate(
                     source_encoded,
-                    source_mask,
+                    batch.source.mask,
                     (batch.target.tensor if self.teacher_forcing > 0.0 else None),
                 )
         else:
-            return self.greedy_decode_predict_test(source_encoded, source_mask)
+            return self.greedy_decode_predict_test(source_encoded, batch.source.mask)
 
     def global_decode(
         self,
