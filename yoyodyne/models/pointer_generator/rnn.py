@@ -386,7 +386,7 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
             target_length = target.size(1)
         final = torch.zeros(batch_size, device=self.device, dtype=bool)
         for t in range(target_length):
-            logprobs, state = self.decode_step(
+            log_probs, state = self.decode_step(
                 source,
                 source_encoded,
                 source_mask,
@@ -395,18 +395,18 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
                 features_encoded=features_encoded,
                 features_mask=features_mask,
             )
-            outputs.append(logprobs.squeeze(1))
+            outputs.append(log_probs.squeeze(1))
             if self.teacher_forcing == 1.0:
                 symbol = target[:, t].unsqueeze(1)
             elif self.teacher_forcing == 0.0:
-                symbol = logprobs.argmax(dim=2)
+                symbol = log_probs.argmax(dim=2)
             else:
-                # RNN decoder expects trailing dimension of 1
+                # RNN decoder expects trailing dimension of 1.
                 forcing_tensor = torch.full(
                     (batch_size, 1), self.teacher_forcing, device=self.device
                 )
                 sample = torch.bernoulli(forcing_tensor).bool()
-                student_symbol = logprobs.argmax(dim=2)
+                student_symbol = log_probs.argmax(dim=2)
                 teacher_symbol = target[:, t].unsqueeze(1)
                 symbol = torch.where(sample, student_symbol, teacher_symbol)
             final = torch.logical_or(final, symbol == special.END_IDX)
