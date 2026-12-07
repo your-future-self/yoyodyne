@@ -232,7 +232,7 @@ class TransformerModel(base.BaseModel):
     ) -> torch.Tensor:
         """
         Decodes globally using teacher forcing. This is only possible during
-        strict teacher-forcing training and validation; Student-forcing
+        strict teacher-forcing training and validation; student-forcing
         requires greedy decoding.
 
         Args:
@@ -446,7 +446,7 @@ class CausalTransformerModel(base.BaseModel):
             a positional encoding object; if not specified, a sinusoidal
             encoding of the appropriate size will be allocated.
         teacher_forcing (float, optional): what percentage of
-        teacher (rather than student) forcing be used?
+            teacher (rather than student) forcing be used?
         **kwargs: passed to superclass.
     """
 
