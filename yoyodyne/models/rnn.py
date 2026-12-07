@@ -59,9 +59,6 @@ class RNNModel(base.BaseModel):
                 "source_encoder",
                 # Options that can change between training and prediction.
                 "beam_width",
-                # Allows to change between teacher forcing
-                # and student forcing from a checkpoint
-                # "teacher_forcing",
             ]
         )
 
