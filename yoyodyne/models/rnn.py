@@ -258,7 +258,7 @@ class RNNModel(base.BaseModel):
             elif self.teacher_forcing == 0.0:
                 symbol = logits.argmax(dim=2)
             else:
-                # RNN decoder expects trailing dimension of 1
+                # RNN decoder expects trailing dimension of 1.
                 forcing_tensor = torch.full(
                     (batch_size, 1), self.teacher_forcing, device=self.device
                 )
