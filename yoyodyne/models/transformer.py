@@ -293,7 +293,7 @@ class TransformerModel(base.BaseModel):
                 mask,
                 torch.stack(predictions, dim=1),
             )
-            outputs.append(logits)  # squeeze?
+            outputs.append(logits)
             if self.teacher_forcing == 1.0:
                 symbol = target[:, t]
             elif self.teacher_forcing == 0.0:
