@@ -22,7 +22,7 @@ class TransformerModel(base.BaseModel):
         decoder_positional_encoding (modules.BasePositionalEncoding, optional):
             a positional encoding object for the decoder; if not specified, a
             sinusoidal encoding of the appropriate size will be allocated.
-        teacher_forcing (bool, optional).
+        teacher_forcing (float, optional).
         **kwargs: passed to superclass.
     """
 
@@ -282,11 +282,11 @@ class TransformerModel(base.BaseModel):
         batch_size = encoded.size(0)
         outputs = []
         predictions = [self.start_symbol(batch_size).squeeze(1)]
+        final = torch.zeros(batch_size, device=self.device, dtype=bool)
         if self.teacher_forcing == 0.0:
-            target_length = self.max_target_length
+            target_length = self.max_target_length 
         else:
             target_length = target.size(1)
-        final = torch.zeros(batch_size, device=self.device, dtype=bool)
         for t in range(target_length):
             logits = self.decode_step(
                 encoded,
@@ -295,7 +295,7 @@ class TransformerModel(base.BaseModel):
             )
             outputs.append(logits)
             if self.teacher_forcing == 1.0:
-                symbol = target[:, t]
+                symbol = target[:, t]  # isn't this case never going to be called because if this were true, we would be at global decode
             elif self.teacher_forcing == 0.0:
                 symbol = torch.argmax(logits, dim=1)
             else:
@@ -343,7 +343,7 @@ class TransformerModel(base.BaseModel):
                 torch.stack(predictions, dim=1),
             )
             outputs.append(logits)
-            symbol = logits.argmax(dim=2)
+            symbol = logits.argmax(dim=1)
             final = torch.logical_or(final, symbol == special.END_IDX)
             if final.all():
                 break
@@ -582,26 +582,18 @@ class CausalTransformerModel(base.BaseModel):
         Returns:
             torch.Tensor.
         """
-        batch_size = len(batch)
         prefix = batch.source.tensor
         if batch.has_features:
             prefix = torch.cat((prefix, batch.features.tensor), dim=1)
-        if (self.training or self.validating) and self.teacher_forcing == 1.0:
-            symbol = self.start_symbol(batch_size)
-            sequence = torch.cat((prefix, symbol, batch.target.tensor), dim=1)
-            tensor = data.PaddedTensor.from_tensor(sequence)
-            prefix_length = prefix.size(1)
-            target_length = batch.target.tensor.size(1) + 1
-            attn_mask = self._get_prefix_mask(prefix_length, target_length)
-            decoded = self.decoder(tensor, self.embeddings, mask=attn_mask)
-            # We don't need to run the classifier on the prefix symbols.
-            decoded = decoded[:, prefix_length:, :]
-            logits = self.classifier(decoded).transpose(1, 2)
-            return logits[:, :, :-1]  # Ignores END.
-        elif self.beam_width > 1:
+        if self.beam_width > 1:
             return self.beam_decode(prefix)
+        elif self.training or self.validating:
+            if self.teacher_forcing == 1.0:
+                return self.global_decode(prefix,batch.target.tensor)
+            else:
+                return self.greedy_decode_train_validate(prefix, batch.target.tensor)
         else:
-            return self.greedy_decode(prefix)
+            return self.greedy_decode_predict_test(prefix)
 
     def get_decoder(
         self,
@@ -616,22 +608,55 @@ class CausalTransformerModel(base.BaseModel):
             max_length=self.max_length,
             positional_encoding=positional_encoding,
         )
+    def global_decode(self, prefix: torch.Tensor, target: torch.Tensor):
+        batch_size = prefix.size(0)
+        symbol = self.start_symbol(batch_size)
+        sequence = torch.cat((prefix, symbol, target), dim=1)
+        tensor = data.PaddedTensor.from_tensor(sequence)
+        prefix_length = prefix.size(1)
+        target_length = target.size(1) + 1
+        attn_mask = self._get_prefix_mask(prefix_length, target_length)
+        decoded = self.decoder(tensor, self.embeddings, mask=attn_mask)
+        # We don't need to run the classifier on the prefix symbols.
+        decoded = decoded[:, prefix_length:, :]
+        logits = self.classifier(decoded).transpose(1, 2)
+        return logits[:, :, :-1]  # Ignores END.
 
-    def greedy_decode(self, prefix: torch.Tensor) -> torch.Tensor:
-        """Decodes the output sequence greedily.
-
-        This performs student forcing.
-
-        Since this is a single stack without a separate encoder, we must
-        feed the growing sequence (prefix + predicted target) into the model
-        at each step.
-
-        Args:
-            prefix (torch.Tensor).
-
-        Returns:
-            torch.Tensor: logits.
-        """
+    def greedy_decode_train_validate(self, prefix: torch.Tensor, target: torch.Tensor | None = None):
+        batch_size = prefix.size(0)
+        outputs = []
+        predictions = [self.start_symbol(batch_size).squeeze(1)]
+        final = torch.zeros(batch_size, device=self.device, dtype=bool)
+        if self.teacher_forcing == 0.0:
+            target_length = self.max_target_length
+        else:
+            target_length = target.size(1)
+        for t in range(target_length):
+            logits = self.decode_step(
+                prefix,
+                torch.stack(predictions, dim=1),
+            )
+            outputs.append(logits)
+            if self.teacher_forcing == 1.0:  # once again I beleive this is redundant, but maybe keep just in case?
+                symbol = target[:,t]
+            elif self.teacher_forcing == 0.0:
+                symbol = torch.argmax(logits, dim=1)
+            else:
+                forcing_tensor = torch.full(
+                    (batch_size,), self.teacher_forcing, device=self.device
+                )
+                sample = torch.bernoulli(forcing_tensor).bool()
+                student_symbol = logits.argmax(dim=1)
+                teacher_symbol = target[:, t]
+                symbol = torch.where(sample, student_symbol, teacher_symbol)
+            predictions.append(symbol)
+            final = torch.logical_or(final, (symbol == special.END_IDX))
+            if final.all():
+                break
+        outputs = torch.stack(outputs, dim=2)
+        return outputs
+    
+    def greedy_decode_predict_test(self, prefix: torch.Tensor):
         batch_size = prefix.size(0)
         outputs = []
         predictions = [self.start_symbol(batch_size).squeeze(1)]
@@ -642,14 +667,13 @@ class CausalTransformerModel(base.BaseModel):
                 torch.stack(predictions, dim=1),
             )
             outputs.append(logits)
-            symbol = torch.argmax(logits, dim=1)
-            predictions.append(symbol)
-            final = torch.logical_or(final, (symbol == special.END_IDX))
+            symbol = logits.argmax(dim=1)
+            final = torch.logical_or(final, symbol == special.END_IDX)
             if final.all():
                 break
         outputs = torch.stack(outputs, dim=2)
         return outputs
-
+    
     def _get_prefix_mask(
         self, prefix_length: int, target_length: int
     ) -> torch.Tensor:
