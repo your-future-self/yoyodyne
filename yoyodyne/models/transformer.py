@@ -199,11 +199,7 @@ class TransformerModel(base.BaseModel):
                 return self.greedy_decode_train_validate(
                     encoded,
                     mask,
-                    (
-                        batch.target.tensor
-                        if self.teacher_forcing > 0.0
-                        else None
-                    ),
+                   batch.target.tensor,
                 )
         else:
             return self.greedy_decode_predict_test(encoded, mask)
@@ -264,7 +260,7 @@ class TransformerModel(base.BaseModel):
         self,
         encoded: torch.Tensor,
         mask: torch.Tensor,
-        target: torch.Tensor | None = None,
+        target: torch.Tensor,
     ) -> torch.Tensor:
         """Decodes greedily during training and validation.
 
@@ -273,8 +269,7 @@ class TransformerModel(base.BaseModel):
         Args:
             encoded (torch.Tensor).
             mask (torch.Tensor).
-            target (torch.Tensor, optional): target symbols; if provided,
-                these are used for teacher forcing.
+            target (torch.Tensor).
 
         Returns:
             torch.Tensor: logits from the decoder.
@@ -283,11 +278,7 @@ class TransformerModel(base.BaseModel):
         outputs = []
         predictions = [self.start_symbol(batch_size).squeeze(1)]
         final = torch.zeros(batch_size, device=self.device, dtype=bool)
-        if self.teacher_forcing == 0.0:
-            target_length = self.max_target_length 
-        else:
-            target_length = target.size(1)
-        for t in range(target_length):
+        for t in range(target.size(1)):
             logits = self.decode_step(
                 encoded,
                 mask,
@@ -344,6 +335,7 @@ class TransformerModel(base.BaseModel):
             )
             outputs.append(logits)
             symbol = logits.argmax(dim=1)
+            predictions.append(symbol)
             final = torch.logical_or(final, symbol == special.END_IDX)
             if final.all():
                 break
@@ -608,6 +600,7 @@ class CausalTransformerModel(base.BaseModel):
             max_length=self.max_length,
             positional_encoding=positional_encoding,
         )
+        
     def global_decode(self, prefix: torch.Tensor, target: torch.Tensor):
         batch_size = prefix.size(0)
         symbol = self.start_symbol(batch_size)
@@ -622,16 +615,12 @@ class CausalTransformerModel(base.BaseModel):
         logits = self.classifier(decoded).transpose(1, 2)
         return logits[:, :, :-1]  # Ignores END.
 
-    def greedy_decode_train_validate(self, prefix: torch.Tensor, target: torch.Tensor | None = None):
+    def greedy_decode_train_validate(self, prefix: torch.Tensor, target: torch.Tensor):
         batch_size = prefix.size(0)
         outputs = []
         predictions = [self.start_symbol(batch_size).squeeze(1)]
         final = torch.zeros(batch_size, device=self.device, dtype=bool)
-        if self.teacher_forcing == 0.0:
-            target_length = self.max_target_length
-        else:
-            target_length = target.size(1)
-        for t in range(target_length):
+        for t in range(target.size(1)):
             logits = self.decode_step(
                 prefix,
                 torch.stack(predictions, dim=1),
@@ -655,7 +644,7 @@ class CausalTransformerModel(base.BaseModel):
                 break
         outputs = torch.stack(outputs, dim=2)
         return outputs
-    
+
     def greedy_decode_predict_test(self, prefix: torch.Tensor):
         batch_size = prefix.size(0)
         outputs = []
@@ -668,12 +657,13 @@ class CausalTransformerModel(base.BaseModel):
             )
             outputs.append(logits)
             symbol = logits.argmax(dim=1)
+            predictions.append(symbol)
             final = torch.logical_or(final, symbol == special.END_IDX)
             if final.all():
                 break
         outputs = torch.stack(outputs, dim=2)
         return outputs
-    
+
     def _get_prefix_mask(
         self, prefix_length: int, target_length: int
     ) -> torch.Tensor:
