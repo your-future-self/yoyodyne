@@ -340,7 +340,6 @@ class PointerGeneratorTransformerModel(
                         source_encoded,
                         batch.source.mask,
                         batch.target.tensor,
-                        batch.target.mask,
                         features_encoded=features_encoded,
                         features_mask=batch.features.mask,
                     )
@@ -369,14 +368,15 @@ class PointerGeneratorTransformerModel(
                 )
             else:
                 return self.greedy_decode_train_validate(
-                    batch.target.tensor,
+                    batch.source.tensor,
                     source_encoded,
                     batch.source.mask,
+                    batch.target.tensor,
                 )
         else:
             return self.greedy_decode_predict_test(
-                 batch.target.tensor,
-                 source_encoded,
+                batch.source.tensor,
+                source_encoded,
                 batch.source.mask,
             )
 
@@ -448,6 +448,7 @@ class PointerGeneratorTransformerModel(
         outputs = []
         # The predicted symbols at each iteration.
         predictions = [self.start_symbol(batch_size).squeeze(1)]
+        final = torch.zeros(batch_size, device=self.device, dtype=bool)
         for t in range(target.size(1)):
             log_probs = self.decode_step(
                 source,
@@ -508,11 +509,7 @@ class PointerGeneratorTransformerModel(
         # The output distributions to be returned.
         outputs = []
         # The predicted symbols at each iteration.
-        predictions = [
-            torch.tensor([special.START_IDX], device=self.device).repeat(
-                batch_size
-            )
-        ]
+        predictions = [self.start_symbol(batch_size).squeeze(1)]
         final = torch.zeros(batch_size, device=self.device, dtype=bool)
         for _ in range(self.max_target_length):
             log_probs = self.decode_step(
