@@ -310,8 +310,7 @@ class TransformerModel(base.BaseModel):
     ) -> torch.Tensor:
         """Decodes greedily during prediction and testing.
 
-        These are different because teacher forcing is not supported, but
-        decoding will halt once each sequence in the batch generates END or
+        Decoding halts once each sequence in the batch generates END or
         the maximum target length is reached, whichever comes first.
 
         Args:
