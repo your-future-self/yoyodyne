@@ -421,9 +421,8 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
     ) -> torch.Tensor:
         """Decodes greedily during prediction and testing.
 
-        These are different because teacher forcing is not supported, but
-        decoding halts once each sequence in the batch generates END or the
-        maximum target length is reached, whichever comes first.
+        Decoding halts once each sequence in the batch generates END or
+        the maximum target length is reached, whichever comes first.
 
         Args:
             source (torch.Tensor): source symbols, needed to compute pointer
