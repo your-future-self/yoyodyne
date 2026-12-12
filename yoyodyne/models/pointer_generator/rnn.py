@@ -316,9 +316,7 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
                     batch.source.tensor,
                     source_encoded,
                     batch.source.mask,
-                    target=(
-                        batch.target.tensor if self.teacher_forcing else None
-                    ),
+                    batch.target.tensor,
                     features_encoded=features_encoded,
                     features_mask=batch.features.mask,
                 )
@@ -344,7 +342,7 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
                 batch.source.tensor,
                 source_encoded,
                 batch.source.mask,
-                target=batch.target.tensor if self.teacher_forcing else None,
+                batch.target.tensor,
             )
         else:
             return self.greedy_decode_predict_test(
@@ -358,8 +356,8 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
         source: torch.Tensor,
         source_encoded: torch.Tensor,
         source_mask: torch.Tensor,
+        target: torch.Tensor,
         *,
-        target: torch.Tensor | None = None,
         features_encoded: torch.Tensor | None = None,
         features_mask: torch.Tensor | None = None,
     ) -> torch.Tensor:
@@ -379,22 +377,17 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
             source_mask (torch.Tensor).
             features_encoded (torch.Tensor, optional).
             features_mask (torch.Tensor, optional).
-            target (torch.Tensor, optional): target symbols; if provided,
-                these are used for teacher forcing.
+            target (torch.Tensor): target symbols.
 
         Returns:
-            torch.Tensor: predictions of B x target_vocab_size x seq_len.
+            torch.Tensor: log-probabilities of B x target_vocab_size x seq_len.
         """
         batch_size = source_mask.size(0)
         symbol = self.start_symbol(batch_size)
         state = self.decoder.initial_state(batch_size)
         outputs = []
-        if self.teacher_forcing == 0.0:
-            target_length = self.max_target_length
-        else:
-            target_length = target.size(1)
         final = torch.zeros(batch_size, device=self.device, dtype=bool)
-        for t in range(target_length):
+        for t in range(target.size(1)):
             log_probs, state = self.decode_step(
                 source,
                 source_encoded,
