@@ -361,7 +361,7 @@ class PointerGeneratorTransformerModel(
         elif self.training or self.validating:
             if self.teacher_forcing == 1.0:
                 return self.global_decode(
-                    batch.source,
+                    batch.source.tensor,
                     source_encoded,
                     batch.source.mask,
                     batch.target.tensor,
