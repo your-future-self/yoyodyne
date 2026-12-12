@@ -363,21 +363,14 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
     ) -> torch.Tensor:
         """Decodes greedily during training and validation.
 
-        Provide the target for teacher forcing.
-
-        If the target is provided, decoding halts at target length. If the
-        target is not provided, decoding will halt once each sequence in the
-        batch generates END or the maximum target length is reached,
-        whichever comes first.
-
         Args:
             source (torch.Tensor): source symbols, needed to compute pointer
                 weights.
             source_encoded (torch.Tensor).
             source_mask (torch.Tensor).
+             target (torch.Tensor).
             features_encoded (torch.Tensor, optional).
             features_mask (torch.Tensor, optional).
-            target (torch.Tensor): target symbols.
 
         Returns:
             torch.Tensor: log-probabilities of B x target_vocab_size x seq_len.
@@ -441,7 +434,7 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
             features_mask (torch.Tensor, optional).
 
         Returns:
-            torch.Tensor: predictions of B x target_vocab_size x seq_len.
+            torch.Tensor: log-probabilities of B x target_vocab_size x seq_len.
         """
         batch_size = source_mask.size(0)
         symbol = self.start_symbol(batch_size)
