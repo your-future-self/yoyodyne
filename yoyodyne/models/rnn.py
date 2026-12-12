@@ -45,9 +45,6 @@ class RNNModel(base.BaseModel):
     ):
         super().__init__(*args, **kwargs)
         self.teacher_forcing = teacher_forcing
-        self.classifier = nn.Linear(
-            self.decoder_hidden_size, self.target_vocab_size
-        )
         self.decoder = self.get_decoder()
         self.classifier = nn.Linear(
             self.decoder_hidden_size, self.target_vocab_size
@@ -219,11 +216,10 @@ class RNNModel(base.BaseModel):
         if self.beam_width > 1:
             return self.beam_decode(context, mask)
         elif self.training or self.validating:
-            # This version supports teacher forcing.
             return self.greedy_decode_train_validate(
                 context,
                 mask,
-                batch.target.tensor if self.teacher_forcing > 0.0 else None,
+                batch.target.tensor,
             )
         else:
             return self.greedy_decode_predict_test(context, mask)
@@ -235,7 +231,7 @@ class RNNModel(base.BaseModel):
         self,
         context: torch.Tensor,
         mask: torch.Tensor,
-        target: torch.Tensor | None = None,
+        target: torch.Tensor,
     ) -> torch.Tensor:
         """Decodes greedily during training and validation.
 
@@ -249,8 +245,7 @@ class RNNModel(base.BaseModel):
         Args:
             context (torch.Tensor).
             mask (torch.Tensor).
-            target (torch.Tensor, optional): target symbols; if provided,
-                these are used for teacher forcing.
+            target (torch.Tensor).
 
         Returns:
             torch.Tensor: logits from the decoder.
@@ -259,12 +254,8 @@ class RNNModel(base.BaseModel):
         symbol = self.start_symbol(batch_size)
         state = self.decoder.initial_state(batch_size)
         outputs = []
-        if self.teacher_forcing == 0.0:
-            target_length = self.max_target_length
-        else:
-            target_length = target.size(1)
         final = torch.zeros(batch_size, device=self.device, dtype=bool)
-        for t in range(target_length):
+        for t in range(target.size(1)):
             logits, state = self.decode_step(symbol, context, mask, state)
             outputs.append(logits.squeeze(1))
             if self.teacher_forcing == 1.0:
