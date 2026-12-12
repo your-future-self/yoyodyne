@@ -163,7 +163,6 @@ class PointerGeneratorTransformerModel(
             expanded_source_encoded,
             expanded_source_mask,
             sequences,
-            None,
             features_encoded=expanded_features_encoded,
             features_mask=expanded_features_mask,
         )
@@ -180,7 +179,7 @@ class PointerGeneratorTransformerModel(
         source_encoded: torch.Tensor,
         source_mask: torch.Tensor,
         target: torch.Tensor,
-        target_mask: torch.Tensor | None,
+        target_mask: torch.Tensor | None = None,
         *,
         features_encoded: torch.Tensor | None = None,
         features_mask: torch.Tensor | None = None,
@@ -358,8 +357,8 @@ class PointerGeneratorTransformerModel(
                 "Feature column specified but no feature encoder specified"
             )
         if self.beam_width > 1:
-            return self.beam_decode(source_encoded, batch.source.mask)
-        if self.training or self.validating:
+            return self.beam_decode(batch.source.tensor, source_encoded, batch.source.mask)
+        elif self.training or self.validating:
             if self.teacher_forcing == 1.0:
                 return self.global_decode(
                     batch.source,
@@ -370,17 +369,15 @@ class PointerGeneratorTransformerModel(
                 )
             else:
                 return self.greedy_decode_train_validate(
+                    batch.target.tensor,
                     source_encoded,
                     batch.source.mask,
-                    (
-                        batch.target.tensor
-                        if self.teacher_forcing > 0.0
-                        else None
-                    ),
                 )
         else:
             return self.greedy_decode_predict_test(
-                source_encoded, batch.source.mask
+                 batch.target.tensor,
+                 source_encoded,
+                batch.source.mask,
             )
 
     def global_decode(
@@ -422,8 +419,7 @@ class PointerGeneratorTransformerModel(
         source: torch.Tensor,
         source_encoded: torch.Tensor,
         source_mask: torch.Tensor,
-        target: torch.Tensor | None = None,
-        target_mask: torch.Tensor | None = None,
+        target: torch.Tensor,
         *,
         features_encoded: torch.Tensor | None = None,
         features_mask: torch.Tensor | None = None,
@@ -440,6 +436,7 @@ class PointerGeneratorTransformerModel(
                 weights.
             source_encoded (torch.Tensor).
             source_mask (torch.Tensor).
+            target (torch.Tensor).
             features_encoded (torch.Tensor, optional).
             features_mask (torch.Tensor, optional).
 
@@ -450,23 +447,13 @@ class PointerGeneratorTransformerModel(
         # The output distributions to be returned.
         outputs = []
         # The predicted symbols at each iteration.
-        predictions = [
-            torch.tensor([special.START_IDX], device=self.device).repeat(
-                batch_size
-            )
-        ]
-        if self.teacher_forcing == 0.0:
-            target_length = self.max_target_length
-        else:
-            target_length = target.size(1)
-        final = torch.zeros(batch_size, device=self.device, dtype=bool)
-        for t in range(target_length):
+        predictions = [self.start_symbol(batch_size).squeeze(1)]
+        for t in range(target.size(1)):
             log_probs = self.decode_step(
                 source,
                 source_encoded,
                 source_mask,
-                target,
-                target_mask,
+                torch.stack(predictions, dim=1),
                 features_encoded=features_encoded,
                 features_mask=features_mask,
             )
@@ -488,7 +475,6 @@ class PointerGeneratorTransformerModel(
             final = torch.logical_or(final, symbol == special.END_IDX)
             if final.all():
                 break
-            predictions.append(symbol)
         outputs = torch.stack(outputs, dim=2)
         return outputs
 
@@ -516,7 +502,7 @@ class PointerGeneratorTransformerModel(
             features_mask (torch.Tensor, optional).
 
         Returns:
-            torch.Tensor: logits of B x target_vocab_size x seq_len.
+            torch.Tensor: log probabilities of B x target_vocab_size x seq_len.
         """
         batch_size = source_mask.size(0)
         # The output distributions to be returned.
@@ -534,7 +520,6 @@ class PointerGeneratorTransformerModel(
                 source_encoded,
                 source_mask,
                 torch.stack(predictions, dim=1),
-                None,
                 features_encoded=features_encoded,
                 features_mask=features_mask,
             )
