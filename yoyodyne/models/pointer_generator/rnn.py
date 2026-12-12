@@ -368,7 +368,7 @@ class PointerGeneratorRNNModel(pointer_generator_base.PointerGeneratorModel):
                 weights.
             source_encoded (torch.Tensor).
             source_mask (torch.Tensor).
-             target (torch.Tensor).
+            target (torch.Tensor).
             features_encoded (torch.Tensor, optional).
             features_mask (torch.Tensor, optional).
 
