@@ -264,8 +264,6 @@ class TransformerModel(base.BaseModel):
     ) -> torch.Tensor:
         """Decodes greedily during training and validation.
 
-        Provide the target for teacher forcing.
-
         Args:
             encoded (torch.Tensor).
             mask (torch.Tensor).
