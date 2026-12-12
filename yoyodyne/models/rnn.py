@@ -233,8 +233,6 @@ class RNNModel(base.BaseModel):
         target: torch.Tensor,
     ) -> torch.Tensor:
         """Decodes greedily during training and validation.
-
-        The target is provided for teacher forcing.
         
         Args:
             context (torch.Tensor).
