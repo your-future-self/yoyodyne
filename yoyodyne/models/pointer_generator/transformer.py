@@ -426,8 +426,6 @@ class PointerGeneratorTransformerModel(
     ) -> torch.Tensor:
         """Decodes greedily during prediction and testing.
 
-        This performs student forcing.
-
         Decoding halts once each sequence in the batch generates END or the
         maximum target length is reached, whichever comes first.
 
