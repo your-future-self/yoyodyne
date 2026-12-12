@@ -29,8 +29,7 @@ class RNNModel(base.BaseModel):
 
     Args:
         *args: passed to superclass.
-        teacher_forcing (float, optional):
-        probability of each token being teacher forced
+        teacher_forcing (float, optional).
         **kwargs: passed to superclass.
     """
 
@@ -235,13 +234,8 @@ class RNNModel(base.BaseModel):
     ) -> torch.Tensor:
         """Decodes greedily during training and validation.
 
-        Provide the target for teacher forcing.
-
-        If the target is provided, decoding halts at target length. If the
-        target is not provided, decoding halts once each sequence in the
-        batch generates END or the maximum target length is reached,
-        whichever comes first.
-
+        The target is provided for teacher forcing.
+        
         Args:
             context (torch.Tensor).
             mask (torch.Tensor).
